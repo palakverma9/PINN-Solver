@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Expert Thermal | PINN Conduction Solver</title>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+    <!-- Chart.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --bg-color: #0b0f19;
+            --card-bg: rgba(20, 27, 45, 0.7);
+            --border-color: rgba(255, 255, 255, 0.08);
+            --primary: #00f2fe;
+            --primary-glow: rgba(0, 242, 254, 0.3);
+            --secondary: #4facfe;
+            --accent: #10b981;
+            --text-color: #f3f4f6;
+            --text-muted: #9ca3af;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Outfit', sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow-x: hidden;
+            background-image: 
+                radial-gradient(at 0% 0%, rgba(79, 172, 254, 0.1) 0px, transparent 50%),
+                radial-gradient(at 100% 100%, rgba(0, 242, 254, 0.08) 0px, transparent 50%);
+        }
+
+        header {
+            padding: 2rem 4rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid var(--border-color);
+            background: rgba(11, 15, 25, 0.5);
+            backdrop-filter: blur(12px);
+        }
+
+        .logo-container {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+
+        .logo-icon {
+            width: 2.5rem;
+            height: 2.5rem;
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            font-family: 'Space Grotesk', sans-serif;
+            color: var(--bg-color);
+            box-shadow: 0 0 15px var(--primary-glow);
+        }
+
+        .logo-text {
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 1.25rem;
+            font-weight: 700;
+            letter-spacing: 1px;
+            background: linear-gradient(to right, #fff, var(--primary));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .tag {
+            background: rgba(0, 242, 254, 0.1);
+            color: var(--primary);
+            border: 1px solid rgba(0, 242, 254, 0.2);
+            padding: 0.25rem 0.75rem;
+            border-radius: 50px;
+            font-size: 0.8rem;
+            font-weight: 500;
+        }
+
+        main {
+            flex: 1;
+            padding: 2.5rem 4rem;
+            display: grid;
+            grid-template-columns: 350px 1fr;
+            gap: 2rem;
+            max-width: 1600px;
+            width: 100%;
+            margin: 0 auto;
+        }
+
+        .sidebar {
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+        }
+
+        .card {
+            background: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 16px;
+            padding: 1.5rem;
+            backdrop-filter: blur(8px);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+        }
+
+        h2 {
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 1.25rem;
+            margin-bottom: 1.25rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            border-left: 3px solid var(--primary);
+            padding-left: 0.5rem;
+        }
+
+        .input-group {
+            margin-bottom: 1.25rem;
+        }
+
+        label {
+            display: block;
+            font-size: 0.875rem;
+            color: var(--text-muted);
+            margin-bottom: 0.5rem;
+        }
+
+        input[type="number"], input[type="text"] {
+            width: 100%;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 0.75rem;
+            color: white;
+            font-family: inherit;
+            font-size: 0.95rem;
+            transition: all 0.3s;
+        }
+
+        input[type="number"]:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 8px var(--primary-glow);
+        }
+
+        button {
+            width: 100%;
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            color: var(--bg-color);
+            border: none;
+            border-radius: 8px;
+            padding: 0.875rem;
+            font-weight: 600;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(0, 242, 254, 0.2);
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(0, 242, 254, 0.4);
+        }
+
+        button:disabled {
+            background: rgba(255, 255, 255, 0.1);
+            color: var(--text-muted);
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+
+        .status-indicator {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 0.9rem;
+            margin-top: 1rem;
+            padding: 0.5rem;
+            border-radius: 8px;
+            background: rgba(255, 255, 255, 0.03);
+        }
+
+        .dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--text-muted);
+        }
+
+        .dot.active {
+            background: var(--accent);
+            box-shadow: 0 0 8px var(--accent);
+            animation: pulse 1.5s infinite;
+        }
+
+        @keyframes pulse {
+            0% { opacity: 0.5; }
+            50% { opacity: 1; }
+            100% { opacity: 0.5; }
+        }
+
+        .dashboard {
+            display: flex;
+            flex-direction: column;
+            gap: 2rem;
+        }
+
+        .metrics {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 1.5rem;
+        }
+
+        .metric-card {
+            background: rgba(255, 255, 255, 0.02);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 1rem 1.25rem;
+            text-align: center;
+        }
+
+        .metric-val {
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: var(--primary);
+            margin-top: 0.25rem;
+        }
+
+        .chart-container {
+            position: relative;
+            height: 350px;
+            width: 100%;
+        }
+
+        .slider-group {
+            margin-top: 1.5rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+
+        .slider-header {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.9rem;
+        }
+
+        input[type="range"] {
+            -webkit-appearance: none;
+            width: 100%;
+            height: 6px;
+            border-radius: 5px;
+            background: rgba(255, 255, 255, 0.1);
+            outline: none;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: var(--primary);
+            cursor: pointer;
+            box-shadow: 0 0 10px var(--primary-glow);
+            transition: all 0.2s;
+        }
+
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.2);
+        }
+
+        .equation {
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 1.1rem;
+            text-align: center;
+            padding: 1rem;
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 8px;
+            margin-bottom: 1.25rem;
+            border: 1px dashed rgba(255, 255, 255, 0.1);
+        }
+
+        .pde-math {
+            color: var(--secondary);
+            font-weight: 600;
+        }
+
+        footer {
+            padding: 2rem;
+            text-align: center;
+            border-top: 1px solid var(--border-color);
+            color: var(--text-muted);
+            font-size: 0.85rem;
+            margin-top: auto;
+        }
+
+        /* Responsive */
+        @media (max-width: 1024px) {
+            main {
+                grid-template-columns: 1fr;
+            }
+            header {
+                padding: 1.5rem 2rem;
+            }
+            main {
+                padding: 1.5rem 2rem;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div class="logo-container">
+            <div class="logo-icon">ET</div>
+            <div>
+                <div class="logo-text">EXPERT THERMAL</div>
+                <div style="font-size: 0.75rem; color: var(--text-muted);">Almaden Consulting, Inc.</div>
+            </div>
+        </div>
+        <div style="display: flex; gap: 1rem; align-items: center;">
+            <span class="tag">AI/ML Simulation Platform</span>
+            <span style="font-size: 0.9rem; color: var(--text-muted);">Prototype v1.0</span>
+        </div>
+    </header>
+
+    <main>
+        <section class="sidebar">
+            <div class="card">
+                <h2>PDE Physics</h2>
+                <div class="equation">
+                    <span class="pde-math">∂u/∂t = α · ∂²u/∂x²</span>
+                    <div style="font-size: 0.75rem; color: var(--text-muted); margin-top: 0.5rem;">
+                        1D Heat Diffusion (Navier-Stokes Conduction subset)
+                    </div>
+                </div>
+                <div style="font-size: 0.85rem; color: var(--text-muted); line-height: 1.5; margin-bottom: 1rem;">
+                    Solving thermal heat transfer through deep learning using a PINN. The neural network optimizes boundary conditions, initial states, and the partial differential equation (PDE) residual.
+                </div>
+            </div>
+
+            <div class="card">
+                <h2>Hyperparameters</h2>
+                <div class="input-group">
+                    <label for="alpha">Thermal Diffusivity (α)</label>
+                    <input type="number" id="alpha" value="0.05" step="0.01" min="0.001" max="0.5">
+                </div>
+                <div class="input-group">
+                    <label for="epochs">Training Epochs</label>
+                    <input type="number" id="epochs" value="1200" step="100" min="100" max="5000">
+                </div>
+                <div class="input-group">
+                    <label for="lr">Learning Rate (Adam)</label>
+                    <input type="number" id="lr" value="0.001" step="0.0005" min="0.0001" max="0.05">
+                </div>
+                
+                <button id="trainBtn" onclick="trainPINN()">Train PINN Model</button>
+
+                <div class="status-indicator">
+                    <div class="dot active" id="statusDot"></div>
+                    <span id="statusText">System Idle (Model Loaded)</span>
+                </div>
+            </div>
+        </section>
+
+        <section class="dashboard">
+            <div class="metrics">
+                <div class="metric-card">
+                    <label>Diffusivity (α)</label>
+                    <div class="metric-val" id="metricAlpha">0.050</div>
+                </div>
+                <div class="metric-card">
+                    <label>Grid Resolution</label>
+                    <div class="metric-val">40 x 40</div>
+                </div>
+                <div class="metric-card">
+                    <label>Avg. Approximation Error</label>
+                    <div class="metric-val" id="metricError">Calculating...</div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem;">
+                    <h2>Temperature Profile comparison</h2>
+                    <span style="font-size: 0.85rem; color: var(--text-muted);">Solid Line: Analytical | Dashed Line: PINN Approximation</span>
+                </div>
+                <div class="chart-container">
+                    <canvas id="tempChart"></canvas>
+                </div>
+                
+                <div class="slider-group">
+                    <div class="slider-header">
+                        <span>Evaluation Time (t):</span>
+                        <span id="timeVal" style="color: var(--primary); font-weight: 600;">0.20</span>
+                    </div>
+                    <input type="range" id="timeSlider" min="0" max="39" value="8" oninput="updateTimeSlice(this.value)">
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <footer>
+        Designed & Built by Palak Verma for the Founding Engineer Intern Assessment | Expert Thermal
+    </footer>
+
+    <script>
+        let meshData = null;
+        let chartInstance = null;
+        const apiBase = ""; // relative path (served from same domain)
+
+        async function fetchStatus() {
+            try {
+                const res = await fetch(`${apiBase}/status`);
+                const status = await res.json();
+                const btn = document.getElementById("trainBtn");
+                const dot = document.getElementById("statusDot");
+                const txt = document.getElementById("statusText");
+
+                if (status.is_training) {
+                    btn.disabled = true;
+                    btn.innerText = "Training...";
+                    dot.style.background = "#eab308"; // yellow
+                    dot.style.boxShadow = "0 0 8px #eab308";
+                    txt.innerText = "PINN Training in progress...";
+                } else {
+                    btn.disabled = false;
+                    btn.innerText = "Train PINN Model";
+                    dot.style.background = "#10b981"; // green
+                    dot.style.boxShadow = "0 0 8px #10b981";
+                    txt.innerText = status.model_loaded ? "Model Ready" : "Model Untrained";
+                }
+            } catch (e) {
+                console.error("Error checking status", e);
+            }
+        }
+
+        async function loadMeshData() {
+            try {
+                const res = await fetch(`${apiBase}/mesh?nx=40&nt=40`);
+                if (!res.ok) throw new Error("Model not trained");
+                meshData = await res.json();
+                
+                // Update metrics
+                document.getElementById("metricAlpha").innerText = meshData.alpha.toFixed(3);
+                
+                // Calculate average error
+                let totalError = 0;
+                let count = 0;
+                for (let t = 0; t < meshData.predicted.length; t++) {
+                    for (let x = 0; x < meshData.predicted[t].length; x++) {
+                        totalError += Math.abs(meshData.predicted[t][x] - meshData.analytical[t][x]);
+                        count++;
+                    }
+                }
+                const avgErr = totalError / count;
+                document.getElementById("metricError").innerText = avgErr.toExponential(4);
+                
+                // Redraw chart
+                const sliderVal = document.getElementById("timeSlider").value;
+                updateTimeSlice(sliderVal);
+            } catch (e) {
+                document.getElementById("metricError").innerText = "N/A";
+                console.warn("Mesh data load failed: ", e);
+            }
+        }
+
+        async function trainPINN() {
+            const alpha = parseFloat(document.getElementById("alpha").value);
+            const epochs = parseInt(document.getElementById("epochs").value);
+            const lr = parseFloat(document.getElementById("lr").value);
+            
+            const btn = document.getElementById("trainBtn");
+            const dot = document.getElementById("statusDot");
+            const txt = document.getElementById("statusText");
+            
+            btn.disabled = true;
+            btn.innerText = "Training Neural Net...";
+            dot.style.background = "#fbbf24";
+            dot.style.boxShadow = "0 0 8px #fbbf24";
+            txt.innerText = "Optimizing Physics Loss...";
+            
+            try {
+                const res = await fetch(`${apiBase}/train`, {
+                    method: "POST",
+                    headers: {"Content-Type": "application/json"},
+                    body: JSON.stringify({alpha, epochs, lr})
+                });
+                
+                if (!res.ok) throw new Error("Training request failed");
+                
+                await loadMeshData();
+                txt.innerText = "Training Complete! Model Ready.";
+                dot.style.background = "#10b981";
+                dot.style.boxShadow = "0 0 8px #10b981";
+            } catch (e) {
+                alert("Error training PINN: " + e.message);
+                txt.innerText = "Training Failed";
+                dot.style.background = "#ef4444";
+                dot.style.boxShadow = "0 0 8px #ef4444";
+            } finally {
+                btn.disabled = false;
+                btn.innerText = "Train PINN Model";
+            }
+        }
+
+        function updateTimeSlice(tIdx) {
+            if (!meshData) return;
+            
+            const tVal = meshData.t[tIdx];
+            document.getElementById("timeVal").innerText = tVal.toFixed(3);
+            
+            const xLabels = meshData.x.map(v => v.toFixed(2));
+            const yAnalytical = meshData.analytical[tIdx];
+            const yPredicted = meshData.predicted[tIdx];
+            
+            if (chartInstance) {
+                chartInstance.data.labels = xLabels;
+                chartInstance.data.datasets[0].data = yAnalytical;
+                chartInstance.data.datasets[1].data = yPredicted;
+                chartInstance.update();
+            } else {
+                const ctx = document.getElementById("tempChart").getContext("2d");
+                chartInstance = new Chart(ctx, {
+                    type: 'line',
+                    data: {
+                        labels: xLabels,
+                        datasets: [
+                            {
+                                label: 'Analytical Solution',
+                                data: yAnalytical,
+                                borderColor: '#4facfe',
+                                backgroundColor: 'transparent',
+                                borderWidth: 3,
+                                pointRadius: 0,
+                                tension: 0.2
+                            },
+                            {
+                                label: 'PINN Prediction',
+                                data: yPredicted,
+                                borderColor: '#00f2fe',
+                                borderDash: [6, 4],
+                                backgroundColor: 'transparent',
+                                borderWidth: 3,
+                                pointRadius: 0,
+                                tension: 0.2
+                            }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: {
+                                labels: {
+                                    color: '#f3f4f6',
+                                    font: { family: 'Outfit', size: 12 }
+                                }
+                            }
+                        },
+                        scales: {
+                            x: {
+                                grid: { color: 'rgba(255, 255, 255, 0.05)' },
+                                ticks: { color: '#9ca3af', font: { family: 'Outfit' } },
+                                title: { display: true, text: 'Position (x)', color: '#f3f4f6' }
+                            },
+                            y: {
+                                grid: { color: 'rgba(255, 255, 255, 0.05)' },
+                                ticks: { color: '#9ca3af', font: { family: 'Outfit' } },
+                                title: { display: true, text: 'Temperature (u)', color: '#f3f4f6' },
+                                min: -0.1,
+                                max: 1.1
+                            }
+                        }
+                    }
+                });
+            }
+        }
+
+        // Initialize
+        window.addEventListener("DOMContentLoaded", async () => {
+            await fetchStatus();
+            await loadMeshData();
+            
+            // Periodically check status in case model is training elsewhere
+            setInterval(fetchStatus, 3000);
+        });
+    </script>
+</body>
+</html>
